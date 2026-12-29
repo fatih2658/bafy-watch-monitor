@@ -4,11 +4,9 @@
 package main
 
 import (
-	"bytes"
-	"encoding/xml"
 	"fmt"
 	"runtime"
-	"strconv"
+	"strings"
 	"syscall"
 	"unsafe"
 
@@ -16,10 +14,7 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-const (
-	toastApp    = "BAFY.WatchMonitor"
-	toastScheme = "bafymonitor"
-)
+const toastApp = "BAFY.WatchMonitor"
 
 var (
 	combase      = windows.NewLazySystemDLL("combase.dll")
@@ -57,32 +52,17 @@ func registerToast(exe, icon string) error {
 	if err := set(`Software\Classes\AppUserModelId\`+toastApp, app); err != nil {
 		return err
 	}
-	if err := set(`Software\Classes\`+toastScheme, map[string]string{"": "URL:BAFY Watch Monitor", "URL Protocol": ""}); err != nil {
+	if err := set(`Software\Classes\`+strings.TrimSuffix(clickPrefix, ":"), map[string]string{"": "URL:BAFY Watch Monitor", "URL Protocol": ""}); err != nil {
 		return err
 	}
-	return set(`Software\Classes\`+toastScheme+`\shell\open\command`, map[string]string{"": `"` + exe + `" "%1"`})
+	return set(`Software\Classes\`+strings.TrimSuffix(clickPrefix, ":")+`\shell\open\command`, map[string]string{"": `"` + exe + `" "%1"`})
 }
 
 func unregisterToast() {
 	for _, p := range []string{`\shell\open\command`, `\shell\open`, `\shell`, ""} {
-		registry.DeleteKey(registry.CURRENT_USER, `Software\Classes\`+toastScheme+p)
+		registry.DeleteKey(registry.CURRENT_USER, `Software\Classes\`+strings.TrimSuffix(clickPrefix, ":")+p)
 	}
 	registry.DeleteKey(registry.CURRENT_USER, `Software\Classes\AppUserModelId\`+toastApp)
-}
-
-func toastXML(title, text string, id int64, image string) string {
-	esc := func(s string) string {
-		var b bytes.Buffer
-		xml.EscapeText(&b, []byte(s))
-		return b.String()
-	}
-	pic := ""
-	if image != "" {
-		pic = `<image placement="appLogoOverride" src="` + esc(image) + `"/>`
-	}
-	// Ses programın kendi çanıdır; Windows'unki susturulur.
-	return `<toast activationType="protocol" launch="` + toastScheme + ":" + strconv.FormatInt(id, 10) + `"><visual><binding template="ToastGeneric"><text>` +
-		esc(title) + `</text><text>` + esc(text) + `</text>` + pic + `</binding></visual><audio silent="true"/></toast>`
 }
 
 // comCall nesnenin sıradaki yöntemini çağırır.
