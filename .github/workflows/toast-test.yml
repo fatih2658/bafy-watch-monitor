@@ -1,0 +1,22 @@
+name: toast-test
+on:
+  push:
+    branches: [claude/project-thread-3let32]
+jobs:
+  toast:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.27', cache: false }
+      - shell: pwsh
+        working-directory: toasttest
+        run: |
+          go build -o t.exe .
+          ./t.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Start-Process "bafymonitor:42"
+          Start-Sleep 5
+          $c = Get-Content t.exe.clicked
+          Write-Host "clicked: $c"
+          if ($c -ne "bafymonitor:42") { exit 1 }
